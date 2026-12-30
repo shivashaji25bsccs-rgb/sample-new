@@ -11,7 +11,9 @@ class ClaimModel {
     required this.description,
     required this.referenceNumber,
     this.attachedDocumentIds = const [],
-    this.status = 'Saved Locally',
+    this.status = 'Draft',
+    this.notes = '',
+    this.changeHistory = const [],
     required this.createdAt,
   });
 
@@ -26,6 +28,8 @@ class ClaimModel {
   final String referenceNumber;
   final List<String> attachedDocumentIds;
   final String status;
+  final String notes;
+  final List<String> changeHistory;
   final DateTime createdAt;
 
   static const List<String> statuses = [
@@ -37,18 +41,30 @@ class ClaimModel {
     'Paid',
   ];
 
-  ClaimModel copyWith({String? status}) => ClaimModel(
+  ClaimModel copyWith({
+    String? vetClinic,
+    double? claimedAmount,
+    String? description,
+    String? referenceNumber,
+    List<String>? attachedDocumentIds,
+    String? status,
+    String? notes,
+    List<String>? changeHistory,
+  }) =>
+      ClaimModel(
         id: id,
         petId: petId,
         petName: petName,
         planName: planName,
         treatmentDate: treatmentDate,
-        vetClinic: vetClinic,
-        claimedAmount: claimedAmount,
-        description: description,
-        referenceNumber: referenceNumber,
-        attachedDocumentIds: attachedDocumentIds,
+        vetClinic: vetClinic ?? this.vetClinic,
+        claimedAmount: claimedAmount ?? this.claimedAmount,
+        description: description ?? this.description,
+        referenceNumber: referenceNumber ?? this.referenceNumber,
+        attachedDocumentIds: attachedDocumentIds ?? this.attachedDocumentIds,
         status: status ?? this.status,
+        notes: notes ?? this.notes,
+        changeHistory: changeHistory ?? this.changeHistory,
         createdAt: createdAt,
       );
 
@@ -64,6 +80,8 @@ class ClaimModel {
         'referenceNumber': referenceNumber,
         'attachedDocumentIds': attachedDocumentIds,
         'status': status,
+        'notes': notes,
+        'changeHistory': changeHistory,
         'createdAt': createdAt.toIso8601String(),
       };
 
@@ -80,7 +98,10 @@ class ClaimModel {
         attachedDocumentIds:
             (json['attachedDocumentIds'] as List<dynamic>? ?? [])
                 .cast<String>(),
-        status: json['status'] as String? ?? 'Saved Locally',
+        status: json['status'] as String? ?? 'Draft',
+        notes: json['notes'] as String? ?? '',
+        changeHistory: (json['changeHistory'] as List<dynamic>? ?? [])
+            .cast<String>(),
         createdAt: DateTime.parse(json['createdAt'] as String),
       );
 }
