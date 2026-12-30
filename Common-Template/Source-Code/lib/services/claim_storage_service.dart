@@ -39,6 +39,16 @@ class ClaimStorageService {
     return claims;
   }
 
+  Future<List<ClaimModel>> updateClaim(ClaimModel updated) async {
+    final claims = await loadClaims();
+    final idx = claims.indexWhere((c) => c.id == updated.id);
+    if (idx >= 0) {
+      claims[idx] = updated;
+      await saveClaims(claims);
+    }
+    return claims;
+  }
+
   Future<List<ClaimModel>> deleteClaim(String id) async {
     final claims = await loadClaims();
     claims.removeWhere((c) => c.id == id);

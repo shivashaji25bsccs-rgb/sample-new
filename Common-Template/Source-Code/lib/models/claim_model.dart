@@ -28,6 +28,30 @@ class ClaimModel {
   final String status;
   final DateTime createdAt;
 
+  static const List<String> statuses = [
+    'Draft',
+    'Submitted',
+    'Under Review',
+    'Approved',
+    'Rejected',
+    'Paid',
+  ];
+
+  ClaimModel copyWith({String? status}) => ClaimModel(
+        id: id,
+        petId: petId,
+        petName: petName,
+        planName: planName,
+        treatmentDate: treatmentDate,
+        vetClinic: vetClinic,
+        claimedAmount: claimedAmount,
+        description: description,
+        referenceNumber: referenceNumber,
+        attachedDocumentIds: attachedDocumentIds,
+        status: status ?? this.status,
+        createdAt: createdAt,
+      );
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'petId': petId,
