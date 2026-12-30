@@ -9,6 +9,9 @@ class HealthDocumentModel {
     required this.date,
     this.notes = '',
     this.filePath,
+    this.fileName,
+    this.fileExtension,
+    this.fileSizeBytes,
   });
 
   final String id;
@@ -19,6 +22,9 @@ class HealthDocumentModel {
   final DateTime date;
   final String notes;
   final String? filePath;
+  final String? fileName;
+  final String? fileExtension;
+  final int? fileSizeBytes;
 
   static const List<String> categories = [
     'Vet Bill',
@@ -27,6 +33,30 @@ class HealthDocumentModel {
     'Medical Report',
     'Treatment Record',
   ];
+
+  static const List<String> supportedExtensions = [
+    'pdf',
+    'jpg',
+    'jpeg',
+    'png',
+    'webp',
+  ];
+
+  static bool isSupportedExtension(String ext) =>
+      supportedExtensions.contains(ext.toLowerCase().replaceFirst('.', ''));
+
+  bool get isImage {
+    final ext = (fileExtension ?? '').toLowerCase();
+    return ext == 'jpg' || ext == 'jpeg' || ext == 'png' || ext == 'webp';
+  }
+
+  String get formattedSize {
+    final bytes = fileSizeBytes;
+    if (bytes == null) return 'Unknown size';
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -37,6 +67,9 @@ class HealthDocumentModel {
         'date': date.toIso8601String(),
         'notes': notes,
         'filePath': filePath,
+        'fileName': fileName,
+        'fileExtension': fileExtension,
+        'fileSizeBytes': fileSizeBytes,
       };
 
   factory HealthDocumentModel.fromJson(Map<String, dynamic> json) =>
@@ -49,5 +82,8 @@ class HealthDocumentModel {
         date: DateTime.parse(json['date'] as String),
         notes: json['notes'] as String? ?? '',
         filePath: json['filePath'] as String?,
+        fileName: json['fileName'] as String?,
+        fileExtension: json['fileExtension'] as String?,
+        fileSizeBytes: (json['fileSizeBytes'] as num?)?.toInt(),
       );
 }

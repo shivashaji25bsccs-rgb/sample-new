@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import '../models/health_document_model.dart';
 import '../services/document_storage_service.dart';
@@ -9,7 +10,8 @@ import '../widgets/app_scaffold.dart';
 import '../widgets/info_card.dart';
 import '../widgets/primary_button.dart';
 
-/// Veterinary document management screen with search, category filter, and local storage.
+/// Veterinary document management screen with format validation,
+/// real file verification, preview for images, and persistent storage.
 class DocumentsPage extends StatefulWidget {
   const DocumentsPage({
     super.key,
@@ -60,6 +62,7 @@ class _DocumentsPageState extends State<DocumentsPage> {
       final matchesQuery = q.isEmpty ||
           doc.title.toLowerCase().contains(q) ||
           doc.petName.toLowerCase().contains(q) ||
+          (doc.fileName ?? '').toLowerCase().contains(q) ||
           doc.notes.toLowerCase().contains(q);
       return matchesCategory && matchesQuery;
     }).toList();
@@ -71,20 +74,21 @@ class _DocumentsPageState extends State<DocumentsPage> {
     if (pets.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Add a pet in My Pets before adding documents.'),
+          content: Text('Add a pet in My Pets before uploading documents.'),
         ),
       );
       return;
     }
 
     final titleCtrl = TextEditingController();
+    final pathCtrl = TextEditingController();
     final notesCtrl = TextEditingController();
     String category = HealthDocumentModel.categories.first;
     String petId = pets.first.id;
     String petName = pets.first.name;
-    DateTime docDate = DateTime.now();
+    String? errorMessage;
 
-    final saved = await showDialog<bool>(
+    final created = await showDialog<HealthDocumentModel>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
@@ -92,6 +96,7 @@ class _DocumentsPageState extends State<DocumentsPage> {
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 TextField(
                   controller: titleCtrl,
@@ -127,21 +132,79 @@ class _DocumentsPageState extends State<DocumentsPage> {
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 TextField(
+                  controller: pathCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Local File Path (PDF, JPG, PNG, WEBP)',
+                    prefixIcon: Icon(Icons.attach_file),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                TextField(
                   controller: notesCtrl,
                   maxLines: 2,
                   decoration:
                       const InputDecoration(labelText: 'Notes (Optional)'),
                 ),
+                if (errorMessage != null) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    errorMessage!,
+                    style: const TextStyle(color: AppColors.error, fontSize: 13),
+                  ),
+                ],
               ],
             ),
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
+              onPressed: () => Navigator.of(ctx).pop(),
               child: const Text('Cancel'),
             ),
             ElevatedButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
+              onPressed: () async {
+                final title = titleCtrl.text.trim();
+                final path = pathCtrl.text.trim();
+                if (title.isEmpty) {
+                  setDialogState(() => errorMessage = 'Enter a document title.');
+                  return;
+                }
+                if (path.isEmpty) {
+                  setDialogState(() => errorMessage =
+                      'Provide a valid local file path. Simulated uploads are not supported.');
+                  return;
+                }
+                final file = File(path);
+                if (!await file.exists()) {
+                  setDialogState(() => errorMessage =
+                      'File not found on device. Select an existing file.');
+                  return;
+                }
+                final name = path.split(Platform.pathSeparator).last;
+                final dotIdx = name.lastIndexOf('.');
+                final ext = dotIdx >= 0 ? name.substring(dotIdx + 1) : '';
+                if (!HealthDocumentModel.isSupportedExtension(ext)) {
+                  setDialogState(() => errorMessage =
+                      'Unsupported format. Allowed: PDF, JPG, JPEG, PNG, WEBP.');
+                  return;
+                }
+                final size = await file.length();
+                if (!ctx.mounted) return;
+                Navigator.of(ctx).pop(
+                  HealthDocumentModel(
+                    id: 'doc-${DateTime.now().millisecondsSinceEpoch}',
+                    title: title,
+                    category: category,
+                    petId: petId,
+                    petName: petName,
+                    date: DateTime.now(),
+                    notes: notesCtrl.text.trim(),
+                    filePath: path,
+                    fileName: name,
+                    fileExtension: ext.toLowerCase(),
+                    fileSizeBytes: size,
+                  ),
+                );
+              },
               child: const Text('Save'),
             ),
           ],
@@ -149,22 +212,44 @@ class _DocumentsPageState extends State<DocumentsPage> {
       ),
     );
 
-    if (saved == true && titleCtrl.text.trim().isNotEmpty) {
-      final doc = HealthDocumentModel(
-        id: 'doc-${DateTime.now().millisecondsSinceEpoch}',
-        title: titleCtrl.text.trim(),
-        category: category,
-        petId: petId,
-        petName: petName,
-        date: docDate,
-        notes: notesCtrl.text.trim(),
-      );
-      final updated = await widget.storage.addDocument(doc);
+    if (created != null) {
+      final updated = await widget.storage.addDocument(created);
       if (mounted) setState(() => _docs = updated);
     }
 
     titleCtrl.dispose();
+    pathCtrl.dispose();
     notesCtrl.dispose();
+  }
+
+  void _previewDocument(HealthDocumentModel doc) {
+    final path = doc.filePath;
+    if (path == null || !File(path).existsSync()) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('File is no longer available on device.')),
+      );
+      return;
+    }
+
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(doc.fileName ?? doc.title),
+        content: doc.isImage
+            ? Image.file(File(path), fit: BoxFit.contain)
+            : Text(
+                'PDF preview requires a native PDF viewer plugin.\n\n'
+                'File: ${doc.fileName}\nSize: ${doc.formattedSize}',
+                style: AppTypography.bodyMedium,
+              ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _deleteDocument(String id) async {
@@ -182,15 +267,19 @@ class _DocumentsPageState extends State<DocumentsPage> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Organise vet bills, prescriptions, vaccination certificates, medical reports, and treatment records.',
-            style: AppTypography.bodyMedium,
+          InfoCard(
+            backgroundColor: AppColors.secondaryLight,
+            child: const Text(
+              'Note: This project uses Flutter (not Capacitor). Supported formats: PDF, JPG, JPEG, PNG, WEBP. '
+              'Native Android file-picker integration requires adding file_picker to pubspec.yaml once Flutter is available.',
+              style: AppTypography.bodyMedium,
+            ),
           ),
           const SizedBox(height: AppSpacing.md),
           TextField(
             controller: _searchController,
             decoration: const InputDecoration(
-              hintText: 'Search documents by title, pet, or notes...',
+              hintText: 'Search documents by title, file, pet, or notes...',
               prefixIcon: Icon(Icons.search),
             ),
             onChanged: (v) => setState(() => _query = v),
@@ -218,9 +307,8 @@ class _DocumentsPageState extends State<DocumentsPage> {
             const Center(child: CircularProgressIndicator())
           else if (docs.isEmpty)
             InfoCard(
-              backgroundColor: AppColors.secondaryLight,
               child: const Text(
-                'No health documents found. Add a document below to start organising your pet\'s records.',
+                'No health documents uploaded yet. Add a PDF or image file below.',
                 style: AppTypography.bodyMedium,
               ),
             )
@@ -236,8 +324,10 @@ class _DocumentsPageState extends State<DocumentsPage> {
                         color: AppColors.primaryLight,
                         borderRadius: BorderRadius.circular(AppRadii.sm),
                       ),
-                      child: const Icon(
-                        Icons.description_outlined,
+                      child: Icon(
+                        doc.isImage
+                            ? Icons.image_outlined
+                            : Icons.picture_as_pdf_outlined,
                         color: AppColors.primary,
                       ),
                     ),
@@ -251,8 +341,13 @@ class _DocumentsPageState extends State<DocumentsPage> {
                             '${doc.category} • ${doc.petName}',
                             style: AppTypography.bodyMedium,
                           ),
+                          if (doc.fileName != null)
+                            Text(
+                              '${doc.fileName} (${(doc.fileExtension ?? '').toUpperCase()}, ${doc.formattedSize})',
+                              style: AppTypography.bodyMedium,
+                            ),
                           Text(
-                            '${doc.date.day.toString().padLeft(2, '0')}/'
+                            'Uploaded: ${doc.date.day.toString().padLeft(2, '0')}/'
                             '${doc.date.month.toString().padLeft(2, '0')}/'
                             '${doc.date.year}',
                             style: AppTypography.bodyMedium,
@@ -262,6 +357,12 @@ class _DocumentsPageState extends State<DocumentsPage> {
                         ],
                       ),
                     ),
+                    if (doc.filePath != null)
+                      IconButton(
+                        icon: const Icon(Icons.visibility_outlined),
+                        tooltip: 'Preview ${doc.title}',
+                        onPressed: () => _previewDocument(doc),
+                      ),
                     IconButton(
                       icon: const Icon(Icons.delete_outline,
                           color: AppColors.error),
