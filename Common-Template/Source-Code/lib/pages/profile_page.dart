@@ -6,6 +6,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../widgets/info_card.dart';
+import 'terminology_guide_page.dart';
 
 /// User profile, notification preferences, privacy info, data management, and help.
 class ProfilePage extends StatefulWidget {
@@ -255,16 +256,27 @@ class _ProfilePageState extends State<ProfilePage> {
         ),
         const SizedBox(height: AppSpacing.sm),
         InfoCard(
-          child: const Column(
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Help & App Info', style: AppTypography.titleMedium),
-              SizedBox(height: AppSpacing.xs),
-              Text('Application Version: 1.0.0', style: AppTypography.bodyMedium),
-              SizedBox(height: AppSpacing.xs),
-              Text(
+              const Text('Help & App Info', style: AppTypography.titleMedium),
+              const SizedBox(height: AppSpacing.xs),
+              const Text('Application Version: 1.0.0',
+                  style: AppTypography.bodyMedium),
+              const SizedBox(height: AppSpacing.xs),
+              const Text(
                 'Need help? Use the My Pets tab to add or update pet records and Compare Plans to review coverage options.',
                 style: AppTypography.bodyMedium,
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              TextButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const TerminologyGuidePage(),
+                  ),
+                ),
+                icon: const Icon(Icons.menu_book_outlined, size: 18),
+                label: const Text('Insurance Terminology Guide'),
               ),
             ],
           ),
