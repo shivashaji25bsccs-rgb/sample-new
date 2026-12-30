@@ -6,6 +6,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../widgets/info_card.dart';
+import 'reminders_page.dart';
 import 'terminology_guide_page.dart';
 
 /// User profile, notification preferences, privacy info, data management, and help.
@@ -212,6 +213,15 @@ class _ProfilePageState extends State<ProfilePage> {
                 value: _profile.reminderAlerts,
                 onChanged: (v) =>
                     _updateProfile(_profile.copyWith(reminderAlerts: v)),
+              ),
+              TextButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const RemindersPage(),
+                  ),
+                ),
+                icon: const Icon(Icons.alarm_outlined, size: 18),
+                label: const Text('Manage Reminders'),
               ),
             ],
           ),
